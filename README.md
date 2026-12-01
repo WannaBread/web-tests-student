@@ -14,7 +14,7 @@
 | [Практика по архитектуре](docs/02-architecture.md) | **Для ознакомления — следующее занятие** | После изучения ООП и архитектуры перенести первый тест на Page Object и добавить два сценария | Три независимых теста, helper и настройки |
 | [Лабораторная работа](docs/03-laboratory.md) | **Для ознакомления — после блока практик** | Проверить создание объявлений и избранное, реализовать подготовку и очистку данных | Ещё минимум 12 UI-тестов, включая пять негативных; максимум 15 баллов |
 
-Каталоги pages, helpers, configs и fixtures создавайте по мере выполнения соответствующих заданий. Для первой практики достаточно tests/empty-login.spec.js.
+Первая практика и практика по архитектуре выполнены: тест пустой формы перенесён в tests/practice/login.spec.js на Page Object.
 
 ## Подготовка
 
@@ -31,13 +31,66 @@ npx playwright install chromium
 
 В команде замените YOUR_GITHUB_LOGIN на свой GitHub-логин. Если при создании форка изменили имя репозитория, используйте его адрес и название папки. Для отправки изменений настройте [аутентификацию GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-authentication-to-github).
 
-Для первой практики и практики по архитектуре учебный аккаунт Testboard и .env не нужны. Файл .env.example и фотография assets/test-photo.png подготовлены для лабораторной; настройку аккаунта, чтение .env и подготовку данных выполняйте на её этапе.
+Для теста «Вход через API» нужен учебный аккаунт Testboard в локальном .env — см. раздел «Настройка учебного аккаунта». Фотография assets/test-photo.png подготовлена для лабораторной.
+
+## Структура проекта
+
+```text
+web-tests-student/
+├─ pages/                 Page Object: локаторы и действия, без проверок
+│  ├─ basePage.js         хранит page текущего теста, open(path)
+│  ├─ mainPage.js         главная: open(), openLogin(), openProfile() через меню пользователя
+│  ├─ loginPopupPage.js   попап входа: submit(), openRegistration(), локаторы ошибок email и пароля
+│  ├─ registerPage.js     форма регистрации: register(user)
+│  └─ profilePage.js      профиль: заголовок и email пользователя
+├─ helpers/
+│  ├─ auth.js             login() — вход через POST /api/v1/auth/login; applyAuthToLocalStorage() — запись сессии в localStorage
+│  └─ testData.js         generateUser() — уникальные данные для регистрации
+├─ fixtures/
+│  └─ auth.fixture.js     фикстура authedPage — страница с сессией учебного аккаунта
+├─ configs/
+│  └─ environment.js      baseURL (BASE_URL или https://testboard.avito.com) и loadCredentials() из .env
+├─ tests/practice/
+│  └─ login.spec.js       сценарии практики (Arrange / Act / Assert)
+├─ .env.example           образец локального .env
+└─ playwright.config.js   use.baseURL берётся из configs/environment.js
+```
+
+## Практика по архитектуре
+
+В [tests/practice/login.spec.js](tests/practice/login.spec.js) три независимых теста, каждый в новом контексте браузера:
+
+| Тест | Фикстура | Что проверяет |
+| --- | --- | --- |
+| Пустая форма | page | После отправки пустой формы входа видны «Email обязателен» и «Пароль обязателен» |
+| Вход через API | authedPage | После входа через API в профиле, открытом через меню, указан email из .env |
+| Регистрация (★) | page | Новый пользователь регистрируется через форму, в его профиле виден введённый email |
+
+### Настройка учебного аккаунта
+
+Тесту «Вход через API» нужен учебный аккаунт Testboard. Зарегистрируйтесь на сайте и создайте локальный .env:
+
+```bash
+cp .env.example .env
+# заполните E2E_USER_EMAIL и E2E_USER_PASSWORD
+```
+
+Файл .env исключён из Git, в репозитории хранится только .env.example.
 
 ## Запуск и отладка
 
 ```bash
 # Все тесты проекта
 npm test
+
+# Тесты практики
+npm test -- tests/practice
+
+# Один тест по имени
+npm test -- tests/practice -g 'пустая форма'
+
+# Проверка независимости: весь набор три раза
+npm test -- tests/practice --repeat-each=3
 
 # Запуск с видимым браузером
 npm test -- --headed
@@ -52,20 +105,7 @@ npm test -- --ui
 npm run report
 ```
 
-В исходном tests/empty-login.spec.js оставлен throw с сообщением TODO. До реализации сценария запуск завершится этой ошибкой. Замените заготовку своим тестом и удалите throw.
-
 При падении Playwright сохраняет screenshot и trace в test-results. В HTML-отчёте можно открыть trace; локально его также можно посмотреть командой `npx playwright show-trace`, указав путь к trace.zip. Результаты запусков и данные сессии исключены из Git.
-
-## Первая практика
-
-В [tests/empty-login.spec.js](tests/empty-login.spec.js) реализуйте **один test()**:
-
-1. Откройте главную страницу.
-2. Откройте форму входа.
-3. Отправьте форму с пустыми email и паролем.
-4. Проверьте сообщения **«Email обязателен»** и **«Пароль обязателен»**.
-
-Все пять TODO относятся к одному тесту. Локаторы найдите самостоятельно в DevTools. Подробности и критерии готовности — в [задании первой практики](docs/01-first-test.md).
 
 ## Сохранение работы
 
@@ -73,8 +113,8 @@ npm run report
 
 ```bash
 git status
-git add tests/empty-login.spec.js
-git commit -m "Add first UI test"
+git add pages helpers fixtures configs tests README.md .env.example playwright.config.js
+git commit -m "Apply Page Object and API login"
 git push origin main
 git rev-parse HEAD
 ```
